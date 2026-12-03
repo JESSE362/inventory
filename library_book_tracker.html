@@ -1,0 +1,1641 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Library Book Tracker - School Management System</title>
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Google Fonts: Inter -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    
+    <!-- SheetJS for Excel Export -->
+    <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+    
+    <!-- jsPDF & AutoTable for PDF Export -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.31/jspdf.plugin.autotable.min.js"></script>
+
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f8fafc;
+            color: #0f172a;
+        }
+        /* Custom scrollbar for smooth table navigation on mobile */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f1f5f9;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 3px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8;
+        }
+        .tab-active {
+            border-bottom: 3px solid #2563eb;
+            color: #1d4ed8;
+            font-weight: 600;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+    <!-- Top Navigation Header -->
+    <header class="bg-slate-900 text-white shadow-md sticky top-0 z-30">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex justify-between items-center h-16">
+                <div class="flex items-center space-x-3">
+                    <div class="bg-blue-600 p-2 rounded-lg">
+                        <i data-lucide="book-open-check" class="w-6 h-6 text-white"></i>
+                    </div>
+                    <div>
+                        <h1 class="text-lg sm:text-xl font-bold tracking-tight">Library Book Tracker</h1>
+                        <p class="text-xs text-slate-400 hidden sm:block">Junior Secondary School (Grades 7–9) Inventory</p>
+                    </div>
+                </div>
+                
+                <!-- Live Sync Status Indicator -->
+                <div class="flex items-center space-x-2 bg-slate-800 px-3 py-1.5 rounded-full border border-slate-700">
+                    <span id="sync-dot" class="w-2.5 h-2.5 rounded-full bg-amber-400 animate-pulse"></span>
+                    <span id="sync-text" class="text-xs font-medium text-slate-300">Connecting...</span>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Container -->
+    <main class="flex-grow max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
+        
+        <!-- Toast / Notification Banner -->
+        <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col space-y-2 max-w-sm w-full pointer-events-none"></div>
+
+        <!-- Dashboard Summary Cards -->
+        <section class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 sm:gap-4 mb-6">
+            <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-200 flex items-center justify-between">
+                <div>
+                    <p class="text-xs font-medium text-slate-500 uppercase tracking-wider">Total Learners</p>
+                    <p id="stat-learners" class="text-2xl font-bold text-slate-900 mt-1">0</p>
+                </div>
+                <div class="p-3 bg-indigo-50 text-indigo-600 rounded-lg">
+                    <i data-lucide="users" class="w-6 h-6"></i>
+                </div>
+            </div>
+
+            <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-200 flex items-center justify-between">
+                <div>
+                    <p class="text-xs font-medium text-slate-500 uppercase tracking-wider">Books Issued</p>
+                    <p id="stat-issued" class="text-2xl font-bold text-blue-600 mt-1">0</p>
+                </div>
+                <div class="p-3 bg-blue-50 text-blue-600 rounded-lg">
+                    <i data-lucide="book-up" class="w-6 h-6"></i>
+                </div>
+            </div>
+
+            <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-200 flex items-center justify-between">
+                <div>
+                    <p class="text-xs font-medium text-slate-500 uppercase tracking-wider">Returned Today</p>
+                    <p id="stat-returned-today" class="text-2xl font-bold text-emerald-600 mt-1">0</p>
+                </div>
+                <div class="p-3 bg-emerald-50 text-emerald-600 rounded-lg">
+                    <i data-lucide="check-circle-2" class="w-6 h-6"></i>
+                </div>
+            </div>
+
+            <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-200 flex items-center justify-between">
+                <div>
+                    <p class="text-xs font-medium text-slate-500 uppercase tracking-wider">Lost (Unpaid)</p>
+                    <p id="stat-lost" class="text-2xl font-bold text-rose-600 mt-1">0</p>
+                </div>
+                <div class="p-3 bg-rose-50 text-rose-600 rounded-lg">
+                    <i data-lucide="alert-triangle" class="w-6 h-6"></i>
+                </div>
+            </div>
+
+            <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-200 flex items-center justify-between col-span-2 sm:col-span-1">
+                <div>
+                    <p class="text-xs font-medium text-slate-500 uppercase tracking-wider">Learners Cleared</p>
+                    <p id="stat-cleared" class="text-2xl font-bold text-teal-600 mt-1">0</p>
+                </div>
+                <div class="p-3 bg-teal-50 text-teal-600 rounded-lg">
+                    <i data-lucide="award" class="w-6 h-6"></i>
+                </div>
+            </div>
+        </section>
+
+        <!-- Primary Navigation Tabs -->
+        <nav class="bg-white rounded-xl shadow-sm border border-slate-200 mb-6 overflow-x-auto">
+            <div class="flex space-x-1 sm:space-x-2 p-1.5 min-w-max">
+                <button onclick="switchSection('learners')" id="nav-learners" class="nav-btn flex items-center space-x-2 px-4 py-3 rounded-lg text-sm font-medium transition-colors bg-blue-50 text-blue-700">
+                    <i data-lucide="users" class="w-4 h-4"></i>
+                    <span>1. Learners</span>
+                </button>
+                <button onclick="switchSection('issue')" id="nav-issue" class="nav-btn flex items-center space-x-2 px-4 py-3 rounded-lg text-sm font-medium text-slate-600 hover:bg-slate-50 transition-colors">
+                    <i data-lucide="book-plus" class="w-4 h-4"></i>
+                    <span>2. Issue Books</span>
+                </button>
+                <button onclick="switchSection('return')" id="nav-return" class="nav-btn flex items-center space-x-2 px-4 py-3 rounded-lg text-sm font-medium text-slate-600 hover:bg-slate-50 transition-colors">
+                    <i data-lucide="book-down" class="w-4 h-4"></i>
+                    <span>3. Return & Lost Books</span>
+                    <span id="badge-lost-count" class="hidden bg-rose-100 text-rose-700 text-xs font-bold px-2 py-0.5 rounded-full">0</span>
+                </button>
+                <button onclick="switchSection('reports')" id="nav-reports" class="nav-btn flex items-center space-x-2 px-4 py-3 rounded-lg text-sm font-medium text-slate-600 hover:bg-slate-50 transition-colors">
+                    <i data-lucide="file-spreadsheet" class="w-4 h-4"></i>
+                    <span>4. Records & Reports</span>
+                </button>
+            </div>
+        </nav>
+
+        <!-- ===================================================================== -->
+        <!-- SECTION 1: LEARNERS MANAGEMENT                                        -->
+        <!-- ===================================================================== -->
+        <section id="section-learners" class="space-y-4">
+            <div class="bg-white p-4 sm:p-6 rounded-xl shadow-sm border border-slate-200">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
+                    <div>
+                        <h2 class="text-lg font-bold text-slate-900">Registered Learners</h2>
+                        <p class="text-sm text-slate-500">Manage student profiles and monitor active or lost book flags.</p>
+                    </div>
+                    <button onclick="openLearnerModal()" class="inline-flex items-center justify-center space-x-2 bg-blue-600 hover:bg-blue-700 text-white font-semibold px-5 py-3 rounded-xl shadow-sm transition-all active:scale-95">
+                        <i data-lucide="user-plus" class="w-5 h-5"></i>
+                        <span>Add Learner</span>
+                    </button>
+                </div>
+
+                <!-- Search & Grade Filter -->
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-4">
+                    <div class="sm:col-span-2 relative">
+                        <i data-lucide="search" class="w-5 h-5 text-slate-400 absolute left-3.5 top-3.5"></i>
+                        <input type="text" id="learner-search" oninput="renderLearnersTable()" placeholder="Search by Admission Number or Learner Name..." class="w-full pl-11 pr-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:bg-white">
+                    </div>
+                    <div>
+                        <select id="learner-grade-filter" onchange="renderLearnersTable()" class="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:bg-white">
+                            <option value="">All Grades (7, 8, 9)</option>
+                            <option value="7">Grade 7</option>
+                            <option value="8">Grade 8</option>
+                            <option value="9">Grade 9</option>
+                        </select>
+                    </div>
+                </div>
+
+                <!-- Learners Table -->
+                <div class="overflow-x-auto border border-slate-200 rounded-xl">
+                    <table class="min-w-full divide-y divide-slate-200 text-sm">
+                        <thead class="bg-slate-50 text-slate-600 font-semibold">
+                            <tr>
+                                <th class="px-4 py-3.5 text-left">Admission No.</th>
+                                <th class="px-4 py-3.5 text-left">Name</th>
+                                <th class="px-4 py-3.5 text-left">Grade</th>
+                                <th class="px-4 py-3.5 text-left">Stream</th>
+                                <th class="px-4 py-3.5 text-left">Book Flags</th>
+                                <th class="px-4 py-3.5 text-left">Status</th>
+                                <th class="px-4 py-3.5 text-left">Last Updated</th>
+                                <th class="px-4 py-3.5 text-right">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="learners-table-body" class="divide-y divide-slate-200 bg-white">
+                            <tr>
+                                <td colspan="8" class="px-4 py-8 text-center text-slate-400">Loading learners...</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <!-- ===================================================================== -->
+        <!-- SECTION 2: ISSUE BOOKS                                                -->
+        <!-- ===================================================================== -->
+        <section id="section-issue" class="hidden space-y-6">
+            <div class="bg-white p-4 sm:p-6 rounded-xl shadow-sm border border-slate-200">
+                <h2 class="text-lg font-bold text-slate-900 mb-1">Issue Books to Learner</h2>
+                <p class="text-sm text-slate-500 mb-4">Search and select a learner to view their current books and issue new ones.</p>
+
+                <!-- Search Learner -->
+                <div class="relative max-w-xl">
+                    <i data-lucide="search" class="w-5 h-5 text-slate-400 absolute left-3.5 top-3.5"></i>
+                    <input type="text" id="issue-learner-search" oninput="searchLearnerForIssue()" placeholder="Type Admission Number or Learner Name..." class="w-full pl-11 pr-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:bg-white">
+                </div>
+
+                <!-- Search Results Dropdown/Cards -->
+                <div id="issue-search-results" class="mt-3 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3"></div>
+            </div>
+
+            <!-- Selected Learner Panel -->
+            <div id="issue-selected-panel" class="hidden bg-white p-4 sm:p-6 rounded-xl shadow-sm border border-blue-200">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5 border-b border-slate-100">
+                    <div class="flex items-start space-x-3">
+                        <div class="p-3 bg-blue-100 text-blue-700 rounded-xl font-bold text-lg" id="issue-learner-initials">JD</div>
+                        <div>
+                            <div class="flex items-center space-x-2">
+                                <h3 class="text-xl font-bold text-slate-900" id="issue-learner-name">Learner Name</h3>
+                                <span id="issue-learner-status-badge" class="px-2.5 py-0.5 text-xs font-semibold rounded-full bg-emerald-100 text-emerald-700">Active</span>
+                            </div>
+                            <p class="text-sm text-slate-600 mt-0.5">
+                                Adm No: <strong id="issue-learner-adm" class="text-slate-900">1001</strong> • 
+                                Grade <strong id="issue-learner-grade" class="text-slate-900">7</strong> • 
+                                Stream <strong id="issue-learner-stream" class="text-slate-900">North</strong>
+                            </p>
+                        </div>
+                    </div>
+                    <button onclick="openIssueBookModal()" class="inline-flex items-center justify-center space-x-2 bg-blue-600 hover:bg-blue-700 text-white font-semibold px-6 py-3.5 rounded-xl shadow-sm transition-all active:scale-95">
+                        <i data-lucide="plus-circle" class="w-5 h-5"></i>
+                        <span>Issue Book</span>
+                    </button>
+                </div>
+
+                <!-- Currently Issued Books List for Selected Learner -->
+                <div class="mt-5">
+                    <h4 class="text-sm font-semibold text-slate-700 uppercase tracking-wider mb-3">Books Currently Issued to Learner</h4>
+                    <div class="overflow-x-auto border border-slate-200 rounded-xl">
+                        <table class="min-w-full divide-y divide-slate-200 text-sm">
+                            <thead class="bg-slate-50 text-slate-600 font-semibold">
+                                <tr>
+                                    <th class="px-4 py-3 text-left">Book Number</th>
+                                    <th class="px-4 py-3 text-left">Learning Area</th>
+                                    <th class="px-4 py-3 text-left">Subject</th>
+                                    <th class="px-4 py-3 text-left">Publisher</th>
+                                    <th class="px-4 py-3 text-left">Date Issued</th>
+                                    <th class="px-4 py-3 text-left">Recorded By</th>
+                                </tr>
+                            </thead>
+                            <tbody id="issue-current-books-body" class="divide-y divide-slate-200 bg-white">
+                                <tr>
+                                    <td colspan="6" class="px-4 py-6 text-center text-slate-400">No books currently issued.</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ===================================================================== -->
+        <!-- SECTION 3: RETURN BOOKS & CLEARING LOST BOOKS                         -->
+        <!-- ===================================================================== -->
+        <section id="section-return" class="hidden space-y-6">
+            
+            <!-- Part A: Return or Mark Lost -->
+            <div class="bg-white p-4 sm:p-6 rounded-xl shadow-sm border border-slate-200">
+                <h2 class="text-lg font-bold text-slate-900 mb-1">Return Books or Report Lost</h2>
+                <p class="text-sm text-slate-500 mb-4">Search a learner to process book returns or mark missing books as lost.</p>
+
+                <div class="relative max-w-xl">
+                    <i data-lucide="search" class="w-5 h-5 text-slate-400 absolute left-3.5 top-3.5"></i>
+                    <input type="text" id="return-learner-search" oninput="searchLearnerForReturn()" placeholder="Type Admission Number or Learner Name..." class="w-full pl-11 pr-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:bg-white">
+                </div>
+
+                <div id="return-search-results" class="mt-3 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3"></div>
+
+                <!-- Selected Learner's Issued Books for Return/Lost Action -->
+                <div id="return-selected-panel" class="hidden mt-6 pt-5 border-t border-slate-200">
+                    <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+                        <div>
+                            <h3 class="text-lg font-bold text-slate-900" id="return-learner-name">Learner Name</h3>
+                            <p class="text-sm text-slate-600">
+                                Adm No: <strong id="return-learner-adm"></strong> • Grade <strong id="return-learner-grade"></strong> (<span id="return-learner-stream"></span>)
+                            </p>
+                        </div>
+                        <span class="text-xs font-medium bg-blue-50 text-blue-700 px-3 py-1 rounded-full">Select action for each book below</span>
+                    </div>
+
+                    <div id="return-books-cards" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+                </div>
+            </div>
+
+            <!-- Part B: Clearing Lost Books -->
+            <div class="bg-white p-4 sm:p-6 rounded-xl shadow-sm border border-rose-200">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
+                    <div>
+                        <div class="flex items-center space-x-2">
+                            <i data-lucide="alert-octagon" class="w-5 h-5 text-rose-600"></i>
+                            <h2 class="text-lg font-bold text-slate-900">Lost Books Pending Payment / Clearance</h2>
+                        </div>
+                        <p class="text-sm text-slate-500">When a learner pays for or replaces lost books, click "Mark as Paid / Clear" to clear their record.</p>
+                    </div>
+                </div>
+
+                <div id="lost-books-grouped-container" class="space-y-4">
+                    <p class="text-sm text-slate-400 text-center py-6">No unpaid lost books recorded.</p>
+                </div>
+            </div>
+        </section>
+
+        <!-- ===================================================================== -->
+        <!-- SECTION 4: RECORDS & REPORTS                                          -->
+        <!-- ===================================================================== -->
+        <section id="section-reports" class="hidden space-y-4">
+            <div class="bg-white p-4 sm:p-6 rounded-xl shadow-sm border border-slate-200">
+                <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4 mb-5">
+                    <div>
+                        <h2 class="text-lg font-bold text-slate-900">Library Records & Reports</h2>
+                        <p class="text-sm text-slate-500">Filter transaction history and export official Excel or PDF reports.</p>
+                    </div>
+
+                    <!-- Export Buttons -->
+                    <div class="flex flex-wrap items-center gap-2">
+                        <button onclick="exportRecords('excel', 'filtered')" class="inline-flex items-center space-x-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold px-4 py-2.5 rounded-xl shadow-sm transition-all">
+                            <i data-lucide="file-spreadsheet" class="w-4 h-4"></i>
+                            <span>Export View (Excel)</span>
+                        </button>
+                        <button onclick="exportRecords('pdf', 'filtered')" class="inline-flex items-center space-x-1.5 bg-rose-600 hover:bg-rose-700 text-white text-sm font-semibold px-4 py-2.5 rounded-xl shadow-sm transition-all">
+                            <i data-lucide="file-text" class="w-4 h-4"></i>
+                            <span>Export View (PDF)</span>
+                        </button>
+                        <button onclick="exportRecords('excel', 'all')" class="inline-flex items-center space-x-1.5 bg-slate-800 hover:bg-slate-900 text-white text-sm font-semibold px-4 py-2.5 rounded-xl shadow-sm transition-all">
+                            <i data-lucide="download" class="w-4 h-4"></i>
+                            <span>Download All Records (.xlsx)</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Status Sub-Tabs -->
+                <div class="flex border-b border-slate-200 overflow-x-auto mb-5 space-x-6">
+                    <button onclick="setReportTab('All')" id="rep-tab-All" class="rep-tab pb-3 text-sm whitespace-nowrap tab-active">All Records</button>
+                    <button onclick="setReportTab('Issued')" id="rep-tab-Issued" class="rep-tab pb-3 text-sm text-slate-500 hover:text-slate-800 whitespace-nowrap">Issued Books</button>
+                    <button onclick="setReportTab('Returned')" id="rep-tab-Returned" class="rep-tab pb-3 text-sm text-slate-500 hover:text-slate-800 whitespace-nowrap">Returned Books</button>
+                    <button onclick="setReportTab('Lost')" id="rep-tab-Lost" class="rep-tab pb-3 text-sm text-slate-500 hover:text-slate-800 whitespace-nowrap">Lost Books</button>
+                    <button onclick="setReportTab('Cleared')" id="rep-tab-Cleared" class="rep-tab pb-3 text-sm text-slate-500 hover:text-slate-800 whitespace-nowrap">Cleared Books</button>
+                </div>
+
+                <!-- Comprehensive Filter Bar -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3 mb-5 bg-slate-50 p-3.5 rounded-xl border border-slate-200">
+                    <div class="lg:col-span-2">
+                        <label class="block text-xs font-semibold text-slate-500 mb-1">Search Name / Adm / Book No</label>
+                        <input type="text" id="rep-search" oninput="renderReportsTable()" placeholder="Search..." class="w-full px-3 py-2 bg-white border border-slate-200 rounded-lg text-sm">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-500 mb-1">Grade</label>
+                        <select id="rep-grade" onchange="renderReportsTable()" class="w-full px-3 py-2 bg-white border border-slate-200 rounded-lg text-sm">
+                            <option value="">All Grades</option>
+                            <option value="7">Grade 7</option>
+                            <option value="8">Grade 8</option>
+                            <option value="9">Grade 9</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-500 mb-1">Stream</label>
+                        <input type="text" id="rep-stream" oninput="renderReportsTable()" placeholder="e.g. North, A" class="w-full px-3 py-2 bg-white border border-slate-200 rounded-lg text-sm">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-500 mb-1">Learning Area</label>
+                        <input type="text" id="rep-area" oninput="renderReportsTable()" placeholder="e.g. Sciences" class="w-full px-3 py-2 bg-white border border-slate-200 rounded-lg text-sm">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-500 mb-1">Subject</label>
+                        <input type="text" id="rep-subject" oninput="renderReportsTable()" placeholder="e.g. English" class="w-full px-3 py-2 bg-white border border-slate-200 rounded-lg text-sm">
+                    </div>
+                    <div class="sm:col-span-2 lg:col-span-2">
+                        <label class="block text-xs font-semibold text-slate-500 mb-1">From Date (Issued)</label>
+                        <input type="date" id="rep-date-from" onchange="renderReportsTable()" class="w-full px-3 py-2 bg-white border border-slate-200 rounded-lg text-sm">
+                    </div>
+                    <div class="sm:col-span-2 lg:col-span-2">
+                        <label class="block text-xs font-semibold text-slate-500 mb-1">To Date (Issued)</label>
+                        <input type="date" id="rep-date-to" onchange="renderReportsTable()" class="w-full px-3 py-2 bg-white border border-slate-200 rounded-lg text-sm">
+                    </div>
+                    <div class="sm:col-span-2 lg:col-span-2 flex items-end">
+                        <button onclick="resetReportFilters()" class="w-full px-3 py-2 bg-slate-200 hover:bg-slate-300 text-slate-700 font-medium rounded-lg text-sm transition-colors">
+                            Reset All Filters
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Records Table -->
+                <div class="overflow-x-auto border border-slate-200 rounded-xl">
+                    <table class="min-w-full divide-y divide-slate-200 text-xs sm:text-sm">
+                        <thead class="bg-slate-50 text-slate-600 font-semibold whitespace-nowrap">
+                            <tr>
+                                <th class="px-3 py-3 text-left">Adm No.</th>
+                                <th class="px-3 py-3 text-left">Learner Name</th>
+                                <th class="px-3 py-3 text-left">Grade/Stream</th>
+                                <th class="px-3 py-3 text-left">Book No.</th>
+                                <th class="px-3 py-3 text-left">Learning Area</th>
+                                <th class="px-3 py-3 text-left">Subject</th>
+                                <th class="px-3 py-3 text-left">Publisher</th>
+                                <th class="px-3 py-3 text-left">Issued</th>
+                                <th class="px-3 py-3 text-left">Returned</th>
+                                <th class="px-3 py-3 text-left">Lost</th>
+                                <th class="px-3 py-3 text-left">Cleared</th>
+                                <th class="px-3 py-3 text-left">Status</th>
+                                <th class="px-3 py-3 text-left">Recorded By</th>
+                                <th class="px-3 py-3 text-left">Last Updated</th>
+                            </tr>
+                        </thead>
+                        <tbody id="reports-table-body" class="divide-y divide-slate-200 bg-white whitespace-nowrap">
+                            <tr>
+                                <td colspan="14" class="px-4 py-8 text-center text-slate-400">Loading records...</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+                <div class="mt-3 text-xs text-slate-500 flex justify-between items-center">
+                    <span id="reports-count-label">Showing 0 records</span>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- ========================================================================= -->
+    <!-- MODAL 1: ADD / EDIT LEARNER                                               -->
+    <!-- ========================================================================= -->
+    <div id="modal-learner" class="hidden fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-40 flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl shadow-xl max-w-md w-full overflow-hidden">
+            <div class="px-6 py-4 bg-slate-50 border-b border-slate-200 flex justify-between items-center">
+                <h3 id="modal-learner-title" class="text-lg font-bold text-slate-900">Add New Learner</h3>
+                <button onclick="closeModal('modal-learner')" class="text-slate-400 hover:text-slate-600 p-1">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+            <form id="form-learner" onsubmit="handleSaveLearner(event)" class="p-6 space-y-4">
+                <input type="hidden" id="learner-id">
+                
+                <div>
+                    <label class="block text-sm font-semibold text-slate-700 mb-1">Admission Number <span class="text-rose-500">*</span></label>
+                    <input type="text" id="learner-adm" required placeholder="e.g. 2026001" class="w-full px-4 py-2.5 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none">
+                </div>
+
+                <div>
+                    <label class="block text-sm font-semibold text-slate-700 mb-1">Full Name <span class="text-rose-500">*</span></label>
+                    <input type="text" id="learner-name" required placeholder="e.g. Amina Wanjiku" class="w-full px-4 py-2.5 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none">
+                </div>
+
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-sm font-semibold text-slate-700 mb-1">Grade <span class="text-rose-500">*</span></label>
+                        <select id="learner-grade" required class="w-full px-4 py-2.5 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none bg-white">
+                            <option value="">Select Grade</option>
+                            <option value="7">Grade 7</option>
+                            <option value="8">Grade 8</option>
+                            <option value="9">Grade 9</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-sm font-semibold text-slate-700 mb-1">Stream <span class="text-rose-500">*</span></label>
+                        <input type="text" id="learner-stream" required placeholder="e.g. North, A" class="w-full px-4 py-2.5 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none">
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-sm font-semibold text-slate-700 mb-1">Recorded By (Staff Name) <span class="text-rose-500">*</span></label>
+                    <input type="text" id="learner-recorded-by" required placeholder="Enter your name" class="w-full px-4 py-2.5 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none bg-amber-50/40">
+                </div>
+
+                <div class="pt-3 flex justify-end space-x-3">
+                    <button type="button" onclick="closeModal('modal-learner')" class="px-4 py-2.5 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-100">Cancel</button>
+                    <button type="submit" id="btn-save-learner" class="px-6 py-2.5 rounded-xl text-sm font-semibold bg-blue-600 hover:bg-blue-700 text-white shadow-sm">Save Learner</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ========================================================================= -->
+    <!-- MODAL 2: ISSUE BOOK                                                       -->
+    <!-- ========================================================================= -->
+    <div id="modal-issue-book" class="hidden fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-40 flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl shadow-xl max-w-md w-full overflow-hidden">
+            <div class="px-6 py-4 bg-slate-50 border-b border-slate-200 flex justify-between items-center">
+                <div>
+                    <h3 class="text-lg font-bold text-slate-900">Issue Book</h3>
+                    <p id="modal-issue-subtitle" class="text-xs text-slate-500">Issuing to Learner</p>
+                </div>
+                <button onclick="closeModal('modal-issue-book')" class="text-slate-400 hover:text-slate-600 p-1">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+            <form id="form-issue-book" onsubmit="handleIssueBook(event)" class="p-6 space-y-4">
+                <div>
+                    <label class="block text-sm font-semibold text-slate-700 mb-1">Book Number / Copy Code <span class="text-rose-500">*</span></label>
+                    <input type="text" id="issue-book-number" required placeholder="e.g. ENG-07-042" class="w-full px-4 py-2.5 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none">
+                </div>
+
+                <div>
+                    <label class="block text-sm font-semibold text-slate-700 mb-1">Learning Area <span class="text-rose-500">*</span></label>
+                    <input type="text" id="issue-learning-area" list="learning-areas-list" required placeholder="Select or type Learning Area" class="w-full px-4 py-2.5 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none">
+                    <datalist id="learning-areas-list">
+                        <option value="Languages">
+                        <option value="Mathematics">
+                        <option value="Integrated Science">
+                        <option value="Social Studies">
+                        <option value="Religious Education">
+                        <option value="Agriculture & Nutrition">
+                        <option value="Creative Arts & Sports">
+                        <option value="Pre-Technical Studies">
+                    </datalist>
+                </div>
+
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-sm font-semibold text-slate-700 mb-1">Subject <span class="text-rose-500">*</span></label>
+                        <input type="text" id="issue-subject" list="subjects-list" required placeholder="e.g. English" class="w-full px-4 py-2.5 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none">
+                        <datalist id="subjects-list">
+                            <option value="English">
+                            <option value="Kiswahili">
+                            <option value="Mathematics">
+                            <option value="Integrated Science">
+                            <option value="Social Studies">
+                            <option value="CRE">
+                            <option value="IRE">
+                            <option value="Agriculture">
+                            <option value="Pre-Technical">
+                        </datalist>
+                    </div>
+                    <div>
+                        <label class="block text-sm font-semibold text-slate-700 mb-1">Publisher <span class="text-rose-500">*</span></label>
+                        <input type="text" id="issue-publisher" list="publishers-list" required placeholder="e.g. KLB, Moran" class="w-full px-4 py-2.5 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none">
+                        <datalist id="publishers-list">
+                            <option value="KLB">
+                            <option value="Moran Publishers">
+                            <option value="Longhorn">
+                            <option value="Oxford">
+                            <option value="Jomo Kenyatta Foundation">
+                            <option value="East African Educational Publishers">
+                        </datalist>
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-sm font-semibold text-slate-700 mb-1">Date Issued <span class="text-rose-500">*</span></label>
+                    <input type="date" id="issue-date" required class="w-full px-4 py-2.5 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none">
+                </div>
+
+                <div>
+                    <label class="block text-sm font-semibold text-slate-700 mb-1">Recorded By (Staff Name) <span class="text-rose-500">*</span></label>
+                    <input type="text" id="issue-recorded-by" required placeholder="Enter your name" class="w-full px-4 py-2.5 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none bg-amber-50/40">
+                </div>
+
+                <div class="pt-3 flex justify-end space-x-3">
+                    <button type="button" onclick="closeModal('modal-issue-book')" class="px-4 py-2.5 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-100">Cancel</button>
+                    <button type="submit" id="btn-submit-issue" class="px-6 py-2.5 rounded-xl text-sm font-semibold bg-blue-600 hover:bg-blue-700 text-white shadow-sm">Confirm Issue</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ========================================================================= -->
+    <!-- MODAL 3: ACTION CONFIRMATION (RETURN / LOST / CLEARANCE)                  -->
+    <!-- ========================================================================= -->
+    <div id="modal-confirm-action" class="hidden fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl shadow-xl max-w-md w-full overflow-hidden">
+            <div id="confirm-header" class="px-6 py-4 bg-slate-50 border-b border-slate-200 flex justify-between items-center">
+                <h3 id="confirm-title" class="text-lg font-bold text-slate-900">Confirm Action</h3>
+                <button onclick="closeModal('modal-confirm-action')" class="text-slate-400 hover:text-slate-600 p-1">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+            <form id="form-confirm-action" onsubmit="executeConfirmedAction(event)" class="p-6 space-y-4">
+                <p id="confirm-message" class="text-sm text-slate-600 leading-relaxed"></p>
+                
+                <div id="confirm-warning-box" class="hidden p-3 bg-rose-50 border border-rose-200 rounded-xl text-xs text-rose-700 font-medium">
+                    Warning: Marking a book as lost places a flag on the learner's profile until paid and cleared.
+                </div>
+
+                <div>
+                    <label class="block text-sm font-semibold text-slate-700 mb-1">Recorded By (Staff Name) <span class="text-rose-500">*</span></label>
+                    <input type="text" id="confirm-recorded-by" required placeholder="Type your name to authorize" class="w-full px-4 py-2.5 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none bg-amber-50/40">
+                </div>
+
+                <div class="pt-3 flex justify-end space-x-3">
+                    <button type="button" onclick="closeModal('modal-confirm-action')" class="px-4 py-2.5 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-100">Cancel</button>
+                    <button type="submit" id="confirm-submit-btn" class="px-6 py-2.5 rounded-xl text-sm font-semibold bg-blue-600 hover:bg-blue-700 text-white shadow-sm">Confirm</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ========================================================================= -->
+    <!-- FIREBASE CLOUD REAL-TIME BACKEND & APPLICATION LOGIC                      -->
+    <!-- ========================================================================= -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { 
+            getFirestore, collection, doc, addDoc, updateDoc, onSnapshot 
+        } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        // Global State
+        let db = null;
+        let auth = null;
+        let currentUser = null;
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'library-book-tracker-default';
+
+        let learnersData = [];
+        let bookRecordsData = [];
+        
+        let selectedIssueLearnerId = null;
+        let selectedReturnLearnerId = null;
+        let currentReportTab = 'All';
+        let pendingAction = null; // { type: 'return' | 'lost' | 'clear', recordId?, learnerId? }
+        let lastStaffName = ''; // Convenience memory for current session only (in-memory)
+
+        // Initialize Icons
+        lucide.createIcons();
+
+        // Utility: Today's date in YYYY-MM-DD
+        function getTodayStr() {
+            const now = new Date();
+            const offset = now.getTimezoneOffset() * 60000;
+            return new Date(now - offset).toISOString().split('T')[0];
+        }
+
+        // Utility: Format Timestamp nicely
+        function formatDateTime(isoString) {
+            if (!isoString) return '—';
+            try {
+                const d = new Date(isoString);
+                return d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }) + 
+                       ' ' + d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+            } catch (e) {
+                return isoString;
+            }
+        }
+
+        // Utility: Toast Notification (No alert() used!)
+        window.showToast = function(message, type = 'success') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            const bgClass = type === 'error' ? 'bg-rose-600' : (type === 'warning' ? 'bg-amber-600' : 'bg-emerald-600');
+            const iconName = type === 'error' ? 'alert-circle' : (type === 'warning' ? 'alert-triangle' : 'check-circle');
+            
+            toast.className = `${bgClass} text-white px-4 py-3.5 rounded-xl shadow-lg flex items-center space-x-3 pointer-events-auto transform transition-all duration-300 translate-y-2 opacity-0`;
+            toast.innerHTML = `
+                <i data-lucide="${iconName}" class="w-5 h-5 flex-shrink-0"></i>
+                <p class="text-sm font-medium">${message}</p>
+            `;
+            container.appendChild(toast);
+            lucide.createIcons();
+
+            requestAnimationFrame(() => {
+                toast.classList.remove('translate-y-2', 'opacity-0');
+            });
+
+            setTimeout(() => {
+                toast.classList.add('opacity-0', 'translate-y-2');
+                setTimeout(() => toast.remove(), 300);
+            }, 4000);
+        };
+
+        // Update Sync Status Indicator
+        function setSyncStatus(connected, text) {
+            const dot = document.getElementById('sync-dot');
+            const label = document.getElementById('sync-text');
+            if (connected) {
+                dot.className = 'w-2.5 h-2.5 rounded-full bg-emerald-400';
+                label.textContent = text || 'Live Cloud Sync';
+            } else {
+                dot.className = 'w-2.5 h-2.5 rounded-full bg-rose-500 animate-ping';
+                label.textContent = text || 'Offline / Reconnecting';
+            }
+        }
+
+        // Initialize Cloud Database Connection
+        async function initCloudDatabase() {
+            try {
+                const firebaseConfig = JSON.parse(__firebase_config);
+                const app = initializeApp(firebaseConfig);
+                auth = getAuth(app);
+                db = getFirestore(app);
+
+                // RULE 3: Authenticate before attaching listeners
+                if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                    const cred = await signInWithCustomToken(auth, __initial_auth_token);
+                    currentUser = cred.user;
+                } else {
+                    const cred = await signInAnonymously(auth);
+                    currentUser = cred.user;
+                }
+
+                setSyncStatus(true, 'Live Cloud Sync');
+                startRealtimeListeners();
+            } catch (error) {
+                console.error("Cloud connection error:", error);
+                setSyncStatus(false, 'Connection Error');
+                showToast("Failed to connect to cloud database. Please check internet connection.", "error");
+            }
+        }
+
+        // Attach Real-time Listeners to Public Collections
+        function startRealtimeListeners() {
+            if (!currentUser || !db) return;
+
+            // RULE 1: Strict public path for multi-staff shared access
+            const learnersRef = collection(db, 'artifacts', appId, 'public', 'data', 'learners');
+            const recordsRef = collection(db, 'artifacts', appId, 'public', 'data', 'book_records');
+
+            // Listen to Learners
+            onSnapshot(learnersRef, (snapshot) => {
+                learnersData = snapshot.docs.map(doc => ({
+                    id: doc.id,
+                    ...doc.data()
+                }));
+                // Sort in JS memory (RULE 2: no complex Firestore queries)
+                learnersData.sort((a, b) => (a.admission_number || '').localeCompare(b.admission_number || '', undefined, { numeric: true }));
+                refreshAllViews();
+            }, (error) => {
+                console.error("Learners sync error:", error);
+                showToast("Error syncing learners list.", "error");
+            });
+
+            // Listen to Book Records
+            onSnapshot(recordsRef, (snapshot) => {
+                bookRecordsData = snapshot.docs.map(doc => ({
+                    id: doc.id,
+                    ...doc.data()
+                }));
+                // Sort newest updated first in memory
+                bookRecordsData.sort((a, b) => new Date(b.updated_at || b.created_at || 0) - new Date(a.updated_at || a.created_at || 0));
+                refreshAllViews();
+            }, (error) => {
+                console.error("Book records sync error:", error);
+                showToast("Error syncing book records.", "error");
+            });
+        }
+
+        // Refresh all UI sections whenever cloud data updates
+        function refreshAllViews() {
+            updateDashboardStats();
+            renderLearnersTable();
+            if (selectedIssueLearnerId) renderSelectedIssueLearner();
+            if (selectedReturnLearnerId) renderSelectedReturnLearner();
+            renderLostBooksClearanceList();
+            renderReportsTable();
+            lucide.createIcons();
+        }
+
+        // =====================================================================
+        // DASHBOARD SUMMARY STATS
+        // =====================================================================
+        function updateDashboardStats() {
+            const today = getTodayStr();
+            const totalLearners = learnersData.length;
+            const issuedCount = bookRecordsData.filter(r => r.status === 'Issued').length;
+            const returnedTodayCount = bookRecordsData.filter(r => r.status === 'Returned' && r.date_returned === today).length;
+            const lostUnpaidCount = bookRecordsData.filter(r => r.status === 'Lost').length;
+            const clearedLearnersCount = learnersData.filter(l => l.overall_status === 'Cleared').length;
+
+            document.getElementById('stat-learners').textContent = totalLearners;
+            document.getElementById('stat-issued').textContent = issuedCount;
+            document.getElementById('stat-returned-today').textContent = returnedTodayCount;
+            document.getElementById('stat-lost').textContent = lostUnpaidCount;
+            document.getElementById('stat-cleared').textContent = clearedLearnersCount;
+
+            const badge = document.getElementById('badge-lost-count');
+            if (lostUnpaidCount > 0) {
+                badge.textContent = lostUnpaidCount;
+                badge.classList.remove('hidden');
+            } else {
+                badge.classList.add('hidden');
+            }
+        }
+
+        // =====================================================================
+        // NAVIGATION
+        // =====================================================================
+        window.switchSection = function(sectionName) {
+            ['learners', 'issue', 'return', 'reports'].forEach(sec => {
+                document.getElementById(`section-${sec}`).classList.add('hidden');
+                const btn = document.getElementById(`nav-${sec}`);
+                btn.classList.remove('bg-blue-50', 'text-blue-700');
+                btn.classList.add('text-slate-600', 'hover:bg-slate-50');
+            });
+
+            document.getElementById(`section-${sectionName}`).classList.remove('hidden');
+            const activeBtn = document.getElementById(`nav-${sectionName}`);
+            activeBtn.classList.remove('text-slate-600', 'hover:bg-slate-50');
+            activeBtn.classList.add('bg-blue-50', 'text-blue-700');
+        };
+
+        window.closeModal = function(modalId) {
+            document.getElementById(modalId).classList.add('hidden');
+        };
+
+        // =====================================================================
+        // 1. LEARNERS MANAGEMENT
+        // =====================================================================
+        window.openLearnerModal = function(learnerId = null) {
+            const form = document.getElementById('form-learner');
+            form.reset();
+            document.getElementById('learner-id').value = '';
+            document.getElementById('learner-recorded-by').value = lastStaffName;
+
+            if (learnerId) {
+                const learner = learnersData.find(l => l.id === learnerId);
+                if (!learner) return;
+                document.getElementById('modal-learner-title').textContent = 'Edit Learner Details';
+                document.getElementById('learner-id').value = learner.id;
+                document.getElementById('learner-adm').value = learner.admission_number;
+                document.getElementById('learner-name').value = learner.name;
+                document.getElementById('learner-grade').value = learner.grade;
+                document.getElementById('learner-stream').value = learner.stream;
+            } else {
+                document.getElementById('modal-learner-title').textContent = 'Add New Learner';
+            }
+
+            document.getElementById('modal-learner').classList.remove('hidden');
+        };
+
+        window.handleSaveLearner = async function(e) {
+            e.preventDefault();
+            if (!currentUser || !db) return;
+
+            const id = document.getElementById('learner-id').value.trim();
+            const adm = document.getElementById('learner-adm').value.trim();
+            const name = document.getElementById('learner-name').value.trim();
+            const grade = document.getElementById('learner-grade').value;
+            const stream = document.getElementById('learner-stream').value.trim();
+            const recordedBy = document.getElementById('learner-recorded-by').value.trim();
+
+            if (!adm || !name || !grade || !stream || !recordedBy) {
+                showToast("Please fill in all required fields.", "error");
+                return;
+            }
+
+            // Enforce Unique Admission Number
+            const duplicate = learnersData.find(l => 
+                l.admission_number.toLowerCase() === adm.toLowerCase() && l.id !== id
+            );
+            if (duplicate) {
+                showToast(`Admission Number "${adm}" is already assigned to ${duplicate.name}.`, "error");
+                return;
+            }
+
+            lastStaffName = recordedBy;
+            const btn = document.getElementById('btn-save-learner');
+            btn.disabled = true;
+            btn.textContent = 'Saving...';
+
+            try {
+                const nowIso = new Date().toISOString();
+                const learnersRef = collection(db, 'artifacts', appId, 'public', 'data', 'learners');
+
+                if (id) {
+                    const docRef = doc(db, 'artifacts', appId, 'public', 'data', 'learners', id);
+                    await updateDoc(docRef, {
+                        admission_number: adm,
+                        name: name,
+                        grade: grade,
+                        stream: stream,
+                        recorded_by: recordedBy,
+                        updated_at: nowIso
+                    });
+                    showToast(`Updated learner ${name} (${adm}).`);
+                } else {
+                    await addDoc(learnersRef, {
+                        admission_number: adm,
+                        name: name,
+                        grade: grade,
+                        stream: stream,
+                        overall_status: 'Active',
+                        recorded_by: recordedBy,
+                        created_at: nowIso,
+                        updated_at: nowIso
+                    });
+                    showToast(`Added learner ${name} (${adm}).`);
+                }
+                closeModal('modal-learner');
+            } catch (err) {
+                console.error("Save learner error:", err);
+                showToast("Failed to save learner. Try again.", "error");
+            } finally {
+                btn.disabled = false;
+                btn.textContent = 'Save Learner';
+            }
+        };
+
+        window.renderLearnersTable = function() {
+            const tbody = document.getElementById('learners-table-body');
+            const queryText = (document.getElementById('learner-search').value || '').toLowerCase().trim();
+            const gradeFilter = document.getElementById('learner-grade-filter').value;
+
+            const filtered = learnersData.filter(l => {
+                const matchesQuery = !queryText || 
+                    (l.name || '').toLowerCase().includes(queryText) || 
+                    (l.admission_number || '').toLowerCase().includes(queryText);
+                const matchesGrade = !gradeFilter || String(l.grade) === String(gradeFilter);
+                return matchesQuery && matchesGrade;
+            });
+
+            if (filtered.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="8" class="px-4 py-8 text-center text-slate-400">No learners found matching your search.</td></tr>`;
+                return;
+            }
+
+            tbody.innerHTML = filtered.map(learner => {
+                const learnerBooks = bookRecordsData.filter(r => r.learner_id === learner.id);
+                const issuedCount = learnerBooks.filter(r => r.status === 'Issued').length;
+                const lostCount = learnerBooks.filter(r => r.status === 'Lost').length;
+
+                let flagsHtml = '';
+                if (lostCount > 0) {
+                    flagsHtml += `<span class="inline-flex items-center space-x-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-rose-100 text-rose-800 mr-1">
+                        <i data-lucide="alert-triangle" class="w-3 h-3"></i>
+                        <span>${lostCount} Lost Unpaid</span>
+                    </span>`;
+                }
+                if (issuedCount > 0) {
+                    flagsHtml += `<span class="inline-flex items-center space-x-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-100 text-amber-800">
+                        <i data-lucide="book-open" class="w-3 h-3"></i>
+                        <span>${issuedCount} Unreturned</span>
+                    </span>`;
+                }
+                if (!flagsHtml) {
+                    flagsHtml = `<span class="text-xs text-slate-400">No pending books</span>`;
+                }
+
+                const statusBadge = learner.overall_status === 'Cleared'
+                    ? `<span class="px-2.5 py-1 rounded-full text-xs font-semibold bg-teal-100 text-teal-800">Cleared</span>`
+                    : `<span class="px-2.5 py-1 rounded-full text-xs font-semibold bg-blue-100 text-blue-800">Active</span>`;
+
+                return `
+                    <tr class="hover:bg-slate-50 transition-colors">
+                        <td class="px-4 py-3.5 font-semibold text-slate-900">${escapeHtml(learner.admission_number)}</td>
+                        <td class="px-4 py-3.5 font-medium text-slate-800">${escapeHtml(learner.name)}</td>
+                        <td class="px-4 py-3.5 text-slate-600">Grade ${escapeHtml(learner.grade)}</td>
+                        <td class="px-4 py-3.5 text-slate-600">${escapeHtml(learner.stream)}</td>
+                        <td class="px-4 py-3.5">${flagsHtml}</td>
+                        <td class="px-4 py-3.5">${statusBadge}</td>
+                        <td class="px-4 py-3.5 text-xs text-slate-500">
+                            <div>${formatDateTime(learner.updated_at || learner.created_at)}</div>
+                            <div class="text-slate-400">by ${escapeHtml(learner.recorded_by || 'Staff')}</div>
+                        </td>
+                        <td class="px-4 py-3.5 text-right space-x-1">
+                            <button onclick="quickSelectForIssue('${learner.id}')" title="Issue Book" class="inline-flex items-center px-2.5 py-1.5 bg-blue-50 hover:bg-blue-100 text-blue-700 rounded-lg text-xs font-semibold transition-colors">
+                                Issue
+                            </button>
+                            <button onclick="openLearnerModal('${learner.id}')" title="Edit Learner" class="inline-flex items-center px-2.5 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg text-xs font-semibold transition-colors">
+                                Edit
+                            </button>
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+            lucide.createIcons();
+        };
+
+        window.quickSelectForIssue = function(learnerId) {
+            switchSection('issue');
+            selectIssueLearner(learnerId);
+        };
+
+        // =====================================================================
+        // 2. ISSUE BOOKS
+        // =====================================================================
+        window.searchLearnerForIssue = function() {
+            const q = (document.getElementById('issue-learner-search').value || '').toLowerCase().trim();
+            const container = document.getElementById('issue-search-results');
+
+            if (!q) {
+                container.innerHTML = '';
+                return;
+            }
+
+            const matches = learnersData.filter(l => 
+                (l.name || '').toLowerCase().includes(q) || 
+                (l.admission_number || '').toLowerCase().includes(q)
+            ).slice(0, 6);
+
+            if (matches.length === 0) {
+                container.innerHTML = `<p class="text-sm text-slate-400 col-span-full">No learner matched "${escapeHtml(q)}".</p>`;
+                return;
+            }
+
+            container.innerHTML = matches.map(l => `
+                <button onclick="selectIssueLearner('${l.id}')" class="text-left p-3.5 rounded-xl border border-slate-200 hover:border-blue-500 hover:bg-blue-50/40 transition-all flex items-center justify-between">
+                    <div>
+                        <p class="font-bold text-slate-900 text-sm">${escapeHtml(l.name)}</p>
+                        <p class="text-xs text-slate-500">Adm: ${escapeHtml(l.admission_number)} • Grade ${escapeHtml(l.grade)} ${escapeHtml(l.stream)}</p>
+                    </div>
+                    <i data-lucide="chevron-right" class="w-4 h-4 text-slate-400"></i>
+                </button>
+            `).join('');
+            lucide.createIcons();
+        };
+
+        window.selectIssueLearner = function(learnerId) {
+            selectedIssueLearnerId = learnerId;
+            document.getElementById('issue-search-results').innerHTML = '';
+            document.getElementById('issue-learner-search').value = '';
+            renderSelectedIssueLearner();
+        };
+
+        function renderSelectedIssueLearner() {
+            const panel = document.getElementById('issue-selected-panel');
+            const learner = learnersData.find(l => l.id === selectedIssueLearnerId);
+            if (!learner) {
+                panel.classList.add('hidden');
+                return;
+            }
+
+            panel.classList.remove('hidden');
+            const initials = learner.name.split(' ').map(n => n[0]).join('').substring(0, 2).toUpperCase();
+            document.getElementById('issue-learner-initials').textContent = initials;
+            document.getElementById('issue-learner-name').textContent = learner.name;
+            document.getElementById('issue-learner-adm').textContent = learner.admission_number;
+            document.getElementById('issue-learner-grade').textContent = learner.grade;
+            document.getElementById('issue-learner-stream').textContent = learner.stream;
+
+            const statusBadge = document.getElementById('issue-learner-status-badge');
+            statusBadge.textContent = learner.overall_status || 'Active';
+            statusBadge.className = learner.overall_status === 'Cleared'
+                ? 'px-2.5 py-0.5 text-xs font-semibold rounded-full bg-teal-100 text-teal-800'
+                : 'px-2.5 py-0.5 text-xs font-semibold rounded-full bg-blue-100 text-blue-800';
+
+            const currentBooks = bookRecordsData.filter(r => r.learner_id === learner.id && r.status === 'Issued');
+            const tbody = document.getElementById('issue-current-books-body');
+
+            if (currentBooks.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="6" class="px-4 py-6 text-center text-slate-400">No books currently issued to this learner.</td></tr>`;
+            } else {
+                tbody.innerHTML = currentBooks.map(b => `
+                    <tr class="hover:bg-slate-50">
+                        <td class="px-4 py-3 font-bold text-blue-700">${escapeHtml(b.book_number)}</td>
+                        <td class="px-4 py-3 text-slate-700">${escapeHtml(b.learning_area)}</td>
+                        <td class="px-4 py-3 text-slate-700">${escapeHtml(b.subject)}</td>
+                        <td class="px-4 py-3 text-slate-600">${escapeHtml(b.publisher)}</td>
+                        <td class="px-4 py-3 text-slate-600">${escapeHtml(b.date_issued)}</td>
+                        <td class="px-4 py-3 text-xs text-slate-500">${escapeHtml(b.recorded_by)}</td>
+                    </tr>
+                `).join('');
+            }
+        }
+
+        window.openIssueBookModal = function() {
+            const learner = learnersData.find(l => l.id === selectedIssueLearnerId);
+            if (!learner) return;
+
+            document.getElementById('form-issue-book').reset();
+            document.getElementById('modal-issue-subtitle').textContent = `Issuing to ${learner.name} (Adm: ${learner.admission_number})`;
+            document.getElementById('issue-date').value = getTodayStr();
+            document.getElementById('issue-recorded-by').value = lastStaffName;
+            document.getElementById('modal-issue-book').classList.remove('hidden');
+        };
+
+        window.handleIssueBook = async function(e) {
+            e.preventDefault();
+            if (!currentUser || !db || !selectedIssueLearnerId) return;
+
+            const bookNumber = document.getElementById('issue-book-number').value.trim();
+            const learningArea = document.getElementById('issue-learning-area').value.trim();
+            const subject = document.getElementById('issue-subject').value.trim();
+            const publisher = document.getElementById('issue-publisher').value.trim();
+            const dateIssued = document.getElementById('issue-date').value;
+            const recordedBy = document.getElementById('issue-recorded-by').value.trim();
+
+            if (!bookNumber || !learningArea || !subject || !publisher || !dateIssued || !recordedBy) {
+                showToast("All fields are required to issue a book.", "error");
+                return;
+            }
+
+            // RULE: Prevent issuing a book number that is already currently issued to another learner (or same learner)
+            const activeDuplicate = bookRecordsData.find(r => 
+                r.book_number.toLowerCase() === bookNumber.toLowerCase() && r.status === 'Issued'
+            );
+
+            if (activeDuplicate) {
+                const holder = learnersData.find(l => l.id === activeDuplicate.learner_id);
+                const holderText = holder ? `${holder.name} (Adm: ${holder.admission_number})` : 'another learner';
+                showToast(`Book Number "${bookNumber}" is currently issued to ${holderText}. It must be returned first.`, "error");
+                return;
+            }
+
+            lastStaffName = recordedBy;
+            const btn = document.getElementById('btn-submit-issue');
+            btn.disabled = true;
+            btn.textContent = 'Issuing...';
+
+            try {
+                const nowIso = new Date().toISOString();
+                const recordsRef = collection(db, 'artifacts', appId, 'public', 'data', 'book_records');
+
+                await addDoc(recordsRef, {
+                    learner_id: selectedIssueLearnerId,
+                    book_number: bookNumber,
+                    learning_area: learningArea,
+                    subject: subject,
+                    publisher: publisher,
+                    date_issued: dateIssued,
+                    status: 'Issued',
+                    date_returned: null,
+                    date_lost: null,
+                    date_cleared: null,
+                    recorded_by: recordedBy,
+                    created_at: nowIso,
+                    updated_at: nowIso
+                });
+
+                // Ensure learner status is Active when holding a book
+                const learner = learnersData.find(l => l.id === selectedIssueLearnerId);
+                if (learner && learner.overall_status === 'Cleared') {
+                    const learnerRef = doc(db, 'artifacts', appId, 'public', 'data', 'learners', selectedIssueLearnerId);
+                    await updateDoc(learnerRef, {
+                        overall_status: 'Active',
+                        updated_at: nowIso
+                    });
+                }
+
+                showToast(`Book ${bookNumber} (${subject}) issued successfully.`);
+                closeModal('modal-issue-book');
+            } catch (err) {
+                console.error("Issue book error:", err);
+                showToast("Error issuing book. Please try again.", "error");
+            } finally {
+                btn.disabled = false;
+                btn.textContent = 'Confirm Issue';
+            }
+        };
+
+        // =====================================================================
+        // 3. RETURN BOOKS & LOST BOOKS CLEARANCE
+        // =====================================================================
+        window.searchLearnerForReturn = function() {
+            const q = (document.getElementById('return-learner-search').value || '').toLowerCase().trim();
+            const container = document.getElementById('return-search-results');
+
+            if (!q) {
+                container.innerHTML = '';
+                return;
+            }
+
+            const matches = learnersData.filter(l => 
+                (l.name || '').toLowerCase().includes(q) || 
+                (l.admission_number || '').toLowerCase().includes(q)
+            ).slice(0, 6);
+
+            if (matches.length === 0) {
+                container.innerHTML = `<p class="text-sm text-slate-400 col-span-full">No learner matched "${escapeHtml(q)}".</p>`;
+                return;
+            }
+
+            container.innerHTML = matches.map(l => {
+                const issuedCount = bookRecordsData.filter(r => r.learner_id === l.id && r.status === 'Issued').length;
+                return `
+                    <button onclick="selectReturnLearner('${l.id}')" class="text-left p-3.5 rounded-xl border border-slate-200 hover:border-blue-500 hover:bg-blue-50/40 transition-all flex items-center justify-between">
+                        <div>
+                            <p class="font-bold text-slate-900 text-sm">${escapeHtml(l.name)}</p>
+                            <p class="text-xs text-slate-500">Adm: ${escapeHtml(l.admission_number)} • Grade ${escapeHtml(l.grade)} ${escapeHtml(l.stream)}</p>
+                        </div>
+                        <span class="text-xs font-semibold px-2 py-1 rounded-full ${issuedCount > 0 ? 'bg-blue-100 text-blue-700' : 'bg-slate-100 text-slate-500'}">
+                            ${issuedCount} Issued
+                        </span>
+                    </button>
+                `;
+            }).join('');
+        };
+
+        window.selectReturnLearner = function(learnerId) {
+            selectedReturnLearnerId = learnerId;
+            document.getElementById('return-search-results').innerHTML = '';
+            document.getElementById('return-learner-search').value = '';
+            renderSelectedReturnLearner();
+        };
+
+        function renderSelectedReturnLearner() {
+            const panel = document.getElementById('return-selected-panel');
+            const learner = learnersData.find(l => l.id === selectedReturnLearnerId);
+            if (!learner) {
+                panel.classList.add('hidden');
+                return;
+            }
+
+            panel.classList.remove('hidden');
+            document.getElementById('return-learner-name').textContent = learner.name;
+            document.getElementById('return-learner-adm').textContent = learner.admission_number;
+            document.getElementById('return-learner-grade').textContent = learner.grade;
+            document.getElementById('return-learner-stream').textContent = learner.stream;
+
+            const currentBooks = bookRecordsData.filter(r => r.learner_id === learner.id && r.status === 'Issued');
+            const cardsContainer = document.getElementById('return-books-cards');
+
+            if (currentBooks.length === 0) {
+                cardsContainer.innerHTML = `
+                    <div class="col-span-full p-6 bg-slate-50 rounded-xl border border-slate-200 text-center text-sm text-slate-500">
+                        This learner has no books currently awaiting return.
+                    </div>
+                `;
+                return;
+            }
+
+            cardsContainer.innerHTML = currentBooks.map(book => `
+                <div class="p-4 rounded-xl border border-slate-200 bg-slate-50/70 flex flex-col justify-between space-y-4">
+                    <div>
+                        <div class="flex justify-between items-start">
+                            <span class="px-2.5 py-1 bg-blue-100 text-blue-800 font-bold text-xs rounded-lg">${escapeHtml(book.book_number)}</span>
+                            <span class="text-xs text-slate-500">Issued: ${escapeHtml(book.date_issued)}</span>
+                        </div>
+                        <h4 class="font-bold text-slate-900 text-base mt-2">${escapeHtml(book.subject)} — ${escapeHtml(book.learning_area)}</h4>
+                        <p class="text-xs text-slate-600 mt-0.5">Publisher: ${escapeHtml(book.publisher)} • Issued by: ${escapeHtml(book.recorded_by)}</p>
+                    </div>
+                    <div class="grid grid-cols-2 gap-2.5 pt-2 border-t border-slate-200">
+                        <button onclick="promptBookAction('return', '${book.id}')" class="flex items-center justify-center space-x-1.5 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold py-2.5 px-3 rounded-xl text-sm shadow-sm transition-all active:scale-95">
+                            <i data-lucide="check" class="w-4 h-4"></i>
+                            <span>Returned</span>
+                        </button>
+                        <button onclick="promptBookAction('lost', '${book.id}')" class="flex items-center justify-center space-x-1.5 bg-rose-600 hover:bg-rose-700 text-white font-semibold py-2.5 px-3 rounded-xl text-sm shadow-sm transition-all active:scale-95">
+                            <i data-lucide="alert-circle" class="w-4 h-4"></i>
+                            <span>Lost</span>
+                        </button>
+                    </div>
+                </div>
+            `).join('');
+            lucide.createIcons();
+        }
+
+        // Render Lost Books Grouped by Learner for Payment / Clearance
+        function renderLostBooksClearanceList() {
+            const container = document.getElementById('lost-books-grouped-container');
+            const lostRecords = bookRecordsData.filter(r => r.status === 'Lost');
+
+            if (lostRecords.length === 0) {
+                container.innerHTML = `<p class="text-sm text-slate-400 text-center py-6 bg-slate-50 rounded-xl border border-slate-100">No lost books pending payment.</p>`;
+                return;
+            }
+
+            // Group lost records by learner_id
+            const grouped = {};
+            lostRecords.forEach(rec => {
+                if (!grouped[rec.learner_id]) grouped[rec.learner_id] = [];
+                grouped[rec.learner_id].push(rec);
+            });
+
+            container.innerHTML = Object.keys(grouped).map(learnerId => {
+                const learner = learnersData.find(l => l.id === learnerId) || {
+                    name: 'Unknown Learner',
+                    admission_number: 'N/A',
+                    grade: '-',
+                    stream: '-'
+                };
+                const books = grouped[learnerId];
+
+                return `
+                    <div class="border border-rose-200 bg-rose-50/30 rounded-xl p-4 sm:p-5">
+                        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-rose-100">
+                            <div>
+                                <div class="flex items-center space-x-2">
+                                    <h3 class="font-bold text-slate-900 text-base">${escapeHtml(learner.name)}</h3>
+                                    <span class="px-2 py-0.5 text-xs font-bold bg-rose-100 text-rose-800 rounded-full">${books.length} Lost Book(s)</span>
+                                </div>
+                                <p class="text-xs text-slate-600 mt-0.5">
+                                    Adm No: <strong>${escapeHtml(learner.admission_number)}</strong> • 
+                                    Grade <strong>${escapeHtml(learner.grade)}</strong> • 
+                                    Stream <strong>${escapeHtml(learner.stream)}</strong>
+                                </p>
+                            </div>
+                            <button onclick="promptBookAction('clear', null, '${learnerId}')" class="inline-flex items-center justify-center space-x-2 bg-teal-600 hover:bg-teal-700 text-white font-semibold px-4 py-2.5 rounded-xl text-sm shadow-sm transition-all active:scale-95">
+                                <i data-lucide="badge-check" class="w-4 h-4"></i>
+                                <span>Mark as Paid / Clear</span>
+                            </button>
+                        </div>
+                        <div class="mt-3 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+                            ${books.map(b => `
+                                <div class="bg-white p-3 rounded-lg border border-rose-100 text-xs">
+                                    <div class="flex justify-between font-bold text-slate-800">
+                                        <span>${escapeHtml(b.book_number)}</span>
+                                        <span class="text-rose-600">Lost: ${escapeHtml(b.date_lost || '—')}</span>
+                                    </div>
+                                    <p class="text-slate-600 mt-1">${escapeHtml(b.subject)} (${escapeHtml(b.learning_area)})</p>
+                                    <p class="text-slate-400 mt-0.5">Publisher: ${escapeHtml(b.publisher)}</p>
+                                </div>
+                            `).join('')}
+                        </div>
+                    </div>
+                `;
+            }).join('');
+            lucide.createIcons();
+        }
+
+        // Prompt Confirmation Modal for Return, Lost, or Clear
+        window.promptBookAction = function(type, recordId = null, learnerId = null) {
+            pendingAction = { type, recordId, learnerId };
+            document.getElementById('confirm-recorded-by').value = lastStaffName;
+
+            const titleEl = document.getElementById('confirm-title');
+            const msgEl = document.getElementById('confirm-message');
+            const warnEl = document.getElementById('confirm-warning-box');
+            const btnEl = document.getElementById('confirm-submit-btn');
+
+            warnEl.classList.add('hidden');
+
+            if (type === 'return') {
+                const book = bookRecordsData.find(r => r.id === recordId);
+                titleEl.textContent = 'Confirm Book Return';
+                msgEl.innerHTML = `Mark book <strong>${escapeHtml(book?.book_number || '')}</strong> (${escapeHtml(book?.subject || '')}) as <strong>Returned</strong> today (${getTodayStr()})?`;
+                btnEl.className = 'px-6 py-2.5 rounded-xl text-sm font-semibold bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm';
+                btnEl.textContent = 'Confirm Return';
+            } else if (type === 'lost') {
+                const book = bookRecordsData.find(r => r.id === recordId);
+                titleEl.textContent = 'Confirm Lost Book Report';
+                msgEl.innerHTML = `Are you sure you want to mark book <strong>${escapeHtml(book?.book_number || '')}</strong> (${escapeHtml(book?.subject || '')}) as <strong>LOST</strong>?`;
+                warnEl.classList.remove('hidden');
+                btnEl.className = 'px-6 py-2.5 rounded-xl text-sm font-semibold bg-rose-600 hover:bg-rose-700 text-white shadow-sm';
+                btnEl.textContent = 'Mark as Lost';
+            } else if (type === 'clear') {
+                const learner = learnersData.find(l => l.id === learnerId);
+                titleEl.textContent = 'Confirm Payment & Learner Clearance';
+                msgEl.innerHTML = `Confirm that <strong>${escapeHtml(learner?.name || 'this learner')}</strong> (Adm: ${escapeHtml(learner?.admission_number || '')}) has paid for or replaced all lost books? All their lost book records will be marked as <strong>Cleared</strong> and their overall status set to <strong>Cleared</strong>.`;
+                btnEl.className = 'px-6 py-2.5 rounded-xl text-sm font-semibold bg-teal-600 hover:bg-teal-700 text-white shadow-sm';
+                btnEl.textContent = 'Confirm Clearance';
+            }
+
+            document.getElementById('modal-confirm-action').classList.remove('hidden');
+        };
+
+        window.executeConfirmedAction = async function(e) {
+            e.preventDefault();
+            if (!pendingAction || !currentUser || !db) return;
+
+            const recordedBy = document.getElementById('confirm-recorded-by').value.trim();
+            if (!recordedBy) {
+                showToast("Please enter your name in 'Recorded By'.", "error");
+                return;
+            }
+
+            lastStaffName = recordedBy;
+            const btn = document.getElementById('confirm-submit-btn');
+            btn.disabled = true;
+            const origText = btn.textContent;
+            btn.textContent = 'Processing...';
+
+            const today = getTodayStr();
+            const nowIso = new Date().toISOString();
+
+            try {
+                if (pendingAction.type === 'return') {
+                    const recRef = doc(db, 'artifacts', appId, 'public', 'data', 'book_records', pendingAction.recordId);
+                    await updateDoc(recRef, {
+                        status: 'Returned',
+                        date_returned: today,
+                        recorded_by: recordedBy,
+                        updated_at: nowIso
+                    });
+                    showToast("Book marked as Returned.");
+                } 
+                else if (pendingAction.type === 'lost') {
+                    const recRef = doc(db, 'artifacts', appId, 'public', 'data', 'book_records', pendingAction.recordId);
+                    await updateDoc(recRef, {
+                        status: 'Lost',
+                        date_lost: today,
+                        recorded_by: recordedBy,
+                        updated_at: nowIso
+                    });
+                    showToast("Book marked as Lost.", "warning");
+                } 
+                else if (pendingAction.type === 'clear') {
+                    const learnerLostBooks = bookRecordsData.filter(
+                        r => r.learner_id === pendingAction.learnerId && r.status === 'Lost'
+                    );
+
+                    // Update all lost books for this learner to Cleared
+                    const updatePromises = learnerLostBooks.map(book => {
+                        const bRef = doc(db, 'artifacts', appId, 'public', 'data', 'book_records', book.id);
+                        return updateDoc(bRef, {
+                            status: 'Cleared',
+                            date_cleared: today,
+                            recorded_by: recordedBy,
+                            updated_at: nowIso
+                        });
+                    });
+                    await Promise.all(updatePromises);
+
+                    // Update learner's overall status to Cleared
+                    const learnerRef = doc(db, 'artifacts', appId, 'public', 'data', 'learners', pendingAction.learnerId);
+                    await updateDoc(learnerRef, {
+                        overall_status: 'Cleared',
+                        recorded_by: recordedBy,
+                        updated_at: nowIso
+                    });
+
+                    showToast("Learner's lost books cleared and status set to Cleared.");
+                }
+
+                closeModal('modal-confirm-action');
+            } catch (err) {
+                console.error("Action execution error:", err);
+                showToast("Failed to update record. Please try again.", "error");
+            } finally {
+                btn.disabled = false;
+                btn.textContent = origText;
+                pendingAction = null;
+            }
+        };
+
+        // =====================================================================
+        // 4. RECORDS & REPORTS + EXCEL / PDF EXPORTS
+        // =====================================================================
+        window.setReportTab = function(tabName) {
+            currentReportTab = tabName;
+            ['All', 'Issued', 'Returned', 'Lost', 'Cleared'].forEach(t => {
+                const el = document.getElementById(`rep-tab-${t}`);
+                if (t === tabName) {
+                    el.classList.add('tab-active');
+                    el.classList.remove('text-slate-500');
+                } else {
+                    el.classList.remove('tab-active');
+                    el.classList.add('text-slate-500');
+                }
+            });
+            renderReportsTable();
+        };
+
+        window.resetReportFilters = function() {
+            document.getElementById('rep-search').value = '';
+            document.getElementById('rep-grade').value = '';
+            document.getElementById('rep-stream').value = '';
+            document.getElementById('rep-area').value = '';
+            document.getElementById('rep-subject').value = '';
+            document.getElementById('rep-date-from').value = '';
+            document.getElementById('rep-date-to').value = '';
+            setReportTab('All');
+        };
+
+        function getEnrichedAndFilteredRecords(ignoreFilters = false) {
+            const learnerMap = {};
+            learnersData.forEach(l => { learnerMap[l.id] = l; });
+
+            const enriched = bookRecordsData.map(rec => {
+                const l = learnerMap[rec.learner_id] || {};
+                return {
+                    ...rec,
+                    admission_number: l.admission_number || 'N/A',
+                    learner_name: l.name || 'Unknown Learner',
+                    grade: l.grade || '',
+                    stream: l.stream || ''
+                };
+            });
+
+            if (ignoreFilters) return enriched;
+
+            const search = (document.getElementById('rep-search').value || '').toLowerCase().trim();
+            const grade = document.getElementById('rep-grade').value;
+            const stream = (document.getElementById('rep-stream').value || '').toLowerCase().trim();
+            const area = (document.getElementById('rep-area').value || '').toLowerCase().trim();
+            const subject = (document.getElementById('rep-subject').value || '').toLowerCase().trim();
+            const dateFrom = document.getElementById('rep-date-from').value;
+            const dateTo = document.getElementById('rep-date-to').value;
+
+            return enriched.filter(r => {
+                if (currentReportTab !== 'All' && r.status !== currentReportTab) return false;
+                if (grade && String(r.grade) !== String(grade)) return false;
+                if (stream && !r.stream.toLowerCase().includes(stream)) return false;
+                if (area && !(r.learning_area || '').toLowerCase().includes(area)) return false;
+                if (subject && !(r.subject || '').toLowerCase().includes(subject)) return false;
+                if (dateFrom && r.date_issued && r.date_issued < dateFrom) return false;
+                if (dateTo && r.date_issued && r.date_issued > dateTo) return false;
+
+                if (search) {
+                    const matchName = r.learner_name.toLowerCase().includes(search);
+                    const matchAdm = r.admission_number.toLowerCase().includes(search);
+                    const matchBook = (r.book_number || '').toLowerCase().includes(search);
+                    if (!matchName && !matchAdm && !matchBook) return false;
+                }
+                return true;
+            });
+        }
+
+        window.renderReportsTable = function() {
+            const rows = getEnrichedAndFilteredRecords(false);
+            const tbody = document.getElementById('reports-table-body');
+            document.getElementById('reports-count-label').textContent = `Showing ${rows.length} record(s)`;
+
+            if (rows.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="14" class="px-4 py-8 text-center text-slate-400">No book records match the selected filters.</td></tr>`;
+                return;
+            }
+
+            tbody.innerHTML = rows.map(r => {
+                let statusPill = '';
+                if (r.status === 'Issued') statusPill = `<span class="px-2 py-0.5 rounded-full text-xs font-semibold bg-blue-100 text-blue-800">Issued</span>`;
+                else if (r.status === 'Returned') statusPill = `<span class="px-2 py-0.5 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800">Returned</span>`;
+                else if (r.status === 'Lost') statusPill = `<span class="px-2 py-0.5 rounded-full text-xs font-semibold bg-rose-100 text-rose-800">Lost</span>`;
+                else if (r.status === 'Cleared') statusPill = `<span class="px-2 py-0.5 rounded-full text-xs font-semibold bg-teal-100 text-teal-800">Cleared</span>`;
+
+                return `
+                    <tr class="hover:bg-slate-50">
+                        <td class="px-3 py-2.5 font-semibold text-slate-900">${escapeHtml(r.admission_number)}</td>
+                        <td class="px-3 py-2.5 font-medium text-slate-800">${escapeHtml(r.learner_name)}</td>
+                        <td class="px-3 py-2.5 text-slate-600">G${escapeHtml(r.grade)} ${escapeHtml(r.stream)}</td>
+                        <td class="px-3 py-2.5 font-semibold text-blue-700">${escapeHtml(r.book_number)}</td>
+                        <td class="px-3 py-2.5 text-slate-600">${escapeHtml(r.learning_area)}</td>
+                        <td class="px-3 py-2.5 text-slate-700">${escapeHtml(r.subject)}</td>
+                        <td class="px-3 py-2.5 text-slate-600">${escapeHtml(r.publisher)}</td>
+                        <td class="px-3 py-2.5 text-slate-600">${escapeHtml(r.date_issued || '—')}</td>
+                        <td class="px-3 py-2.5 text-slate-600">${escapeHtml(r.date_returned || '—')}</td>
+                        <td class="px-3 py-2.5 text-slate-600">${escapeHtml(r.date_lost || '—')}</td>
+                        <td class="px-3 py-2.5 text-slate-600">${escapeHtml(r.date_cleared || '—')}</td>
+                        <td class="px-3 py-2.5">${statusPill}</td>
+                        <td class="px-3 py-2.5 text-slate-600">${escapeHtml(r.recorded_by || '—')}</td>
+                        <td class="px-3 py-2.5 text-xs text-slate-400">${formatDateTime(r.updated_at || r.created_at)}</td>
+                    </tr>
+                `;
+            }).join('');
+        };
+
+        // Export to Excel (.xlsx) or PDF
+        window.exportRecords = function(format, scope) {
+            const records = scope === 'all' ? getEnrichedAndFilteredRecords(true) : getEnrichedAndFilteredRecords(false);
+            
+            if (records.length === 0) {
+                showToast("No records available to export.", "warning");
+                return;
+            }
+
+            // Required exact export columns
+            const formattedData = records.map(r => ({
+                "Admission Number": r.admission_number,
+                "Name": r.learner_name,
+                "Grade": r.grade ? `Grade ${r.grade}` : '',
+                "Stream": r.stream,
+                "Book Number": r.book_number,
+                "Learning Area": r.learning_area,
+                "Subject": r.subject,
+                "Publisher": r.publisher,
+                "Date Issued": r.date_issued || '',
+                "Date Returned": r.date_returned || '',
+                "Date Lost": r.date_lost || '',
+                "Date Cleared": r.date_cleared || '',
+                "Recorded By": r.recorded_by || '',
+                "Status": r.status
+            }));
+
+            const label = scope === 'all' ? 'All_Records' : `${currentReportTab}_Books`;
+            const fileName = `Library_${label}_${getTodayStr()}`;
+
+            if (format === 'excel') {
+                const ws = XLSX.utils.json_to_sheet(formattedData);
+                const wb = XLSX.utils.book_new();
+                XLSX.utils.book_append_sheet(wb, ws, "Library Records");
+                XLSX.writeFile(wb, `${fileName}.xlsx`);
+                showToast(`Downloaded ${fileName}.xlsx`);
+            } else if (format === 'pdf') {
+                const { jsPDF } = window.jspdf;
+                const doc = new jsPDF({ orientation: 'landscape', unit: 'pt', format: 'a4' });
+                
+                doc.setFontSize(14);
+                doc.text(`Library Book Tracker Report — ${label.replace('_', ' ')}`, 40, 35);
+                doc.setFontSize(9);
+                doc.setTextColor(100);
+                doc.text(`Generated on: ${new Date().toLocaleString()} | Total Records: ${records.length}`, 40, 50);
+
+                const headers = [[
+                    "Adm No", "Name", "Grade", "Stream", "Book No", "Learning Area", 
+                    "Subject", "Publisher", "Issued", "Returned", "Lost", "Cleared", "Recorded By", "Status"
+                ]];
+
+                const body = records.map(r => [
+                    r.admission_number,
+                    r.learner_name,
+                    r.grade,
+                    r.stream,
+                    r.book_number,
+                    r.learning_area,
+                    r.subject,
+                    r.publisher,
+                    r.date_issued || '-',
+                    r.date_returned || '-',
+                    r.date_lost || '-',
+                    r.date_cleared || '-',
+                    r.recorded_by || '-',
+                    r.status
+                ]);
+
+                doc.autoTable({
+                    head: headers,
+                    body: body,
+                    startY: 62,
+                    styles: { fontSize: 7, cellPadding: 3 },
+                    headStyles: { fillColor: [30, 41, 59] },
+                    margin: { left: 30, right: 30 }
+                });
+
+                doc.save(`${fileName}.pdf`);
+                showToast(`Downloaded ${fileName}.pdf`);
+            }
+        };
+
+        // Security: Escape HTML to prevent XSS
+        function escapeHtml(str) {
+            if (str === null || str === undefined) return '';
+            return String(str)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#039;');
+        }
+
+        // Start Cloud App on Window Load
+        window.addEventListener('load', () => {
+            initCloudDatabase();
+        });
+    </script>
+</body>
+</html>
